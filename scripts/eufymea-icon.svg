@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Eufymea recording camera</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#12161d" stroke="#4f9cf9" stroke-width="3"/>
+  <path d="M17 16h15a5 5 0 0 1 5 5v2h-5v-2H18v2h-5v-3a4 4 0 0 1 4-4Z" fill="#93a0b4"/>
+  <rect x="9" y="24" width="32" height="24" rx="6" fill="#e8edf4"/>
+  <path d="m43 31 10-6a1.5 1.5 0 0 1 2 1.3v19.4a1.5 1.5 0 0 1-2 1.3l-10-6Z" fill="#4f9cf9"/>
+  <rect x="14" y="30" width="20" height="12" rx="3" fill="#161b24"/>
+  <path d="m21 32 7 4-7 4Z" fill="#4f9cf9"/>
+</svg>

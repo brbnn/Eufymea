@@ -1,0 +1,74 @@
+diff --git a/node_modules/eufy-security-client/build/http/station.js b/node_modules/eufy-security-client/build/http/station.js
+index 1dda71e..0af48cc 100644
+--- a/node_modules/eufy-security-client/build/http/station.js
++++ b/node_modules/eufy-security-client/build/http/station.js
+@@ -6447,7 +6447,7 @@ class Station extends tiny_typed_emitter_1.TypedEmitter {
+         else {
+             this.p2pSession.sendCommandWithString({
+                 commandType: types_2.CommandType.CMD_DOWNLOAD_VIDEO,
+                 strValue: path,
+                 strValueSub: this.rawStation.member.admin_user_id,
+-                channel: device.getChannel(),
++                channel: 255,
+             }, {
+diff --git a/node_modules/eufy-security-client/build/p2p/session.js b/node_modules/eufy-security-client/build/p2p/session.js
+index 63356e1..be59234 100644
+--- a/node_modules/eufy-security-client/build/p2p/session.js
++++ b/node_modules/eufy-security-client/build/p2p/session.js
+@@ -1358,14 +1358,27 @@ class P2PClientProtocol extends tiny_typed_emitter_1.TypedEmitter {
+     parseDataMessage(message) {
+         if ((message.type === types_1.P2PDataType.BINARY || message.type === types_1.P2PDataType.VIDEO) &&
+             !this.currentMessageState[message.type].p2pStreaming) {
+-            logging_1.rootP2PLogger.trace(`Parsing message - DATA ${types_1.P2PDataType[message.type]} - Stream not started ignore this data`, {
+-                stationSN: this.rawStation.station_sn,
+-                seqNo: message.seqNo,
+-                header: this.currentMessageBuilder[message.type].header,
+-                bytesRead: this.currentMessageBuilder[message.type].bytesRead,
+-                bytesToRead: message.bytesToRead,
+-                messageSize: message.data.length,
+-            });
++            // C220 sends BINARY video data before CMD_CONVERT_MP4_OK arrives.
++            // Force-enable streaming when BINARY video frames (CMD_VIDEO_FRAME=1300) arrive.
++            if (message.type === types_1.P2PDataType.BINARY && message.commandId === 1300) {
++                this.currentMessageState[types_1.P2PDataType.BINARY].p2pStreaming = true;
++                this.currentMessageState[types_1.P2PDataType.BINARY].p2pStreamChannel = message.channel;
++                this.currentMessageState[types_1.P2PDataType.BINARY].p2pStreamNotStarted = true;
++                this.currentMessageState[types_1.P2PDataType.BINARY].p2pStreamFirstVideoDataReceived = false;
++                this.currentMessageState[types_1.P2PDataType.BINARY].p2pStreamFirstAudioDataReceived = false;
++                this.waitForStreamData(types_1.P2PDataType.BINARY);
++                logging_1.rootP2PLogger.debug(`Force-enabled BINARY stream for CMD_VIDEO_FRAME`);
++            }
++            else {
++                logging_1.rootP2PLogger.trace(`Parsing message - DATA ${types_1.P2PDataType[message.type]} - Stream not started ignore this data`, {
++                    stationSN: this.rawStation.station_sn,
++                    seqNo: message.seqNo,
++                    header: this.currentMessageBuilder[message.type].header,
++                    bytesRead: this.currentMessageBuilder[message.type].bytesRead,
++                    bytesToRead: message.bytesToRead,
++                    messageSize: message.data.length,
++                });
++            }
+         }
+         else {
+             if (this.currentMessageState[message.type].leftoverData.length > 0) {
+@@ -3007,7 +3020,10 @@ class P2PClientProtocol extends tiny_typed_emitter_1.TypedEmitter {
+                             payload: str,
+                         });
+                         const databaseResponse = (0, utils_3.parseJSON)(str, logging_1.rootP2PLogger);
+-                        switch (databaseResponse.cmd) {
++                        // Camera sends cmd as string ("10013") but enum values are numbers.
++                        // Convert to number so the switch cases match.
++                        const __dbCmd = Number(databaseResponse.cmd);
++                        switch (__dbCmd) {
+                             case types_1.CommandType.CMD_DATABASE_QUERY_LATEST_INFO: {
+                                 let data = [];
+                                 if (databaseResponse.data !== undefined && databaseResponse.data !== "[]")
+@@ -3104,7 +3120,7 @@ class P2PClientProtocol extends tiny_typed_emitter_1.TypedEmitter {
+                                                 detection_type: tableRecord.detection_type,
+                                                 person_id: tableRecord.person_id,
+                                                 crop_path: tableRecord.crop_path,
+-                                                event_time: parse(tableRecord.event_time, "YYYY-MM-DD HH:mm:ss"),
++                                                event_time: parse(tableRecord.event_time ?? tableRecord.start_time, "YYYY-MM-DD HH:mm:ss"),
+                                                 person_recog_flag: tableRecord
+                                                     .person_recog_flag,
+                                                 crop_pic_quality: tableRecord.crop_pic_quality,

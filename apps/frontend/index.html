@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Eufymea — Camera Recordings</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📹</text></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">📹</span>
+      <div>
+        <h1>Eufymea</h1>
+        <div class="brand-sub" id="camera-name">Indoor Cam C220</div>
+      </div>
+    </div>
+
+    <nav class="view-nav" aria-label="Main navigation">
+      <a id="nav-recordings" href="#library" aria-current="page">Recordings</a>
+      <a id="nav-live" href="#live">Live camera</a>
+    </nav>
+  </header>
+
+  <div class="connection-banner" id="connection-banner" role="alert" hidden>
+    <div>
+      <strong>Connection interrupted</strong>
+      <span>Live updates are disconnected. Check that the app server is running. We will reconnect automatically; this does not prove an operation failed.</span>
+    </div>
+    <button class="btn" id="connection-retry-btn">Check again</button>
+  </div>
+
+  <div class="sync-banner" id="sync-banner" hidden>
+    <div class="sync-banner-row">
+      <div class="spinner"></div>
+      <div class="sync-banner-text">
+        <div class="sync-message" id="sync-message">Starting sync…</div>
+        <div class="sync-detail" id="sync-detail">New recordings appear as each page arrives. You can keep browsing.</div>
+      </div>
+      <button class="btn btn-ghost" id="sync-stop-btn">Stop</button>
+      <a class="btn btn-ghost" href="/api/sync/log" target="_blank" rel="noopener">Sync log</a>
+    </div>
+    <div class="progress-track"><div class="progress-fill indeterminate" id="sync-progress"></div></div>
+  </div>
+
+  <div class="analysis-banner" id="classification-banner" hidden>
+    <div class="analysis-banner-row">
+      <div class="spinner" id="classification-spinner"></div>
+      <div class="sync-banner-text">
+        <div class="sync-message" id="classification-message">Checking thumbnails for people…</div>
+        <div class="sync-detail" id="classification-detail">Laptop checks do not change the camera’s human tags.</div>
+      </div>
+      <button class="btn btn-ghost" id="classification-retry-btn" hidden>Retry</button>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="classification-progress"></div></div>
+  </div>
+
+
+  <main id="main">
+    <div id="library-view">
+    <section class="library-toolbar" aria-label="Recording library">
+      <div class="library-heading" id="recording-controls">
+        <h2>Recordings</h2>
+        <button class="btn" id="sync-btn"><span class="sync-icon">⟳</span> Sync</button>
+      </div>
+      <p class="library-freshness"><span id="status-pill"><span id="status-text">Checking…</span></span> · <span id="library-freshness">Checking library…</span></p>
+      <details id="library-options">
+        <summary>Filters <span id="active-filters"></span></summary>
+        <div class="library-filters">
+        <label>Detection <select id="human-filter"><option value="camera">Human Local AI</option><option value="laptop">Laptop AI only</option><option value="all">All recordings</option></select></label>
+        <label><input id="starred-toggle" type="checkbox"> Starred only</label>
+        <a class="btn btn-ghost" id="pair-phone-link" href="/phone-access" hidden>Pair a phone</a>
+        <label><input type="checkbox" id="saved-toggle" /> Saved in app only</label>
+        <label>Day <input type="date" id="day-filter" /></label>
+        <button class="btn btn-ghost" id="day-clear">All days</button>
+      </div>
+      </details>
+      <details id="storage-review">
+        <summary>Manage storage</summary>
+        <p>Oldest camera days first. Review any clip and star the ones you want to keep. Library filters do not apply here.</p>
+        <label>Choose a camera day <select id="storage-day" size="3"><option value="">Choose a day…</option></select></label>
+        <p id="cleanup-locked">Deletion is off. See the storage guide in README before enabling it.</p>
+        <button class="btn" id="storage-review-btn" disabled hidden>Review cleanup…</button>
+        <p id="storage-note" role="status"></p>
+        <button class="btn" id="storage-sync" hidden>Sync this day</button>
+        <div id="storage-clips"></div>
+      </details>
+      <div class="library-results"><span id="library-count" role="status"></span> <button class="btn btn-ghost" id="reset-filters" hidden>Clear filters</button></div>
+    </section>
+
+    <details class="tray" id="tray" hidden>
+      <summary class="tray-header" id="tray-toggle">
+        <span>Downloads</span>
+        <span class="tray-summary" id="tray-summary"></span>
+        <span class="tray-chevron" aria-hidden="true">▾</span>
+      </summary>
+      <div class="tray-body" id="tray-body"></div>
+      <a class="btn btn-ghost" href="/api/live/log" target="_blank" rel="noopener">Camera and fetch diagnostics</a>
+      <button class="btn btn-danger" id="downloads-stop-all" hidden>Stop all fetches</button>
+    </details>
+
+    <div class="empty-state" id="empty-state" hidden>
+      <div class="empty-icon">🎞️</div>
+      <h2 id="empty-title">No recordings cached yet</h2>
+      <p id="empty-copy">Press <strong>Sync from camera</strong> to check for recordings on the SD card.</p>
+      <button class="btn btn-primary" id="empty-sync-btn">⟳ Sync now</button>
+    </div>
+    <div id="recordings"></div>
+    <details class="library-settings">
+      <summary>Download settings</summary>
+      <form id="download-settings" class="download-settings">
+        <label>App storage folder <input id="download-folder" type="text" required /></label>
+        <p>Fetched clips are stored on your laptop. Changing this folder does not move existing videos.</p>
+        <button class="btn" type="submit">Save settings</button>
+        <span id="settings-result" role="status"></span>
+      </form>
+    </details>
+    </div>
+
+    <section class="live-panel" id="live-panel" hidden>
+      <p class="live-busy-note" id="live-busy-note" role="status" hidden></p>
+      <div class="live-heading">
+        <div>
+          <span class="eyebrow">LIVE CAMERA</span>
+          <h2>Indoor Cam C220</h2>
+        </div>
+        <div class="live-state" id="live-state" data-state="idle">
+          <span class="dot"></span><span id="live-state-text">Off</span>
+        </div>
+      </div>
+
+      <div class="live-layout">
+        <div class="live-stage" id="live-stage">
+          <video id="live-video" playsinline muted></video>
+          <audio id="live-audio" muted></audio>
+          <div class="live-placeholder" id="live-placeholder">
+            <span class="live-placeholder-icon">◉</span>
+            <strong>Live view is off</strong>
+            <span>Start it when you want to check the camera.</span>
+          </div>
+          <div class="live-overlay" id="live-overlay" hidden>
+            <div class="spinner"></div>
+            <span id="live-overlay-text">Connecting to camera…</span>
+          </div>
+          <span class="live-resolution" id="live-resolution" hidden></span>
+        </div>
+
+        <aside class="camera-controls" id="camera-controls">
+          <div class="control-label">Pan &amp; tilt</div>
+          <div class="ptz-pad" id="ptz-pad">
+            <button class="ptz-button up" data-direction="up" aria-label="Tilt up">▲</button>
+            <button class="ptz-button left" data-direction="left" aria-label="Pan left">◀</button>
+            <span class="ptz-center">●</span>
+            <button class="ptz-button right" data-direction="right" aria-label="Pan right">▶</button>
+            <button class="ptz-button down" data-direction="down" aria-label="Tilt down">▼</button>
+          </div>
+
+          <div class="control-label" id="preset-label">Saved positions</div>
+          <div class="preset-row" id="preset-row">
+            <button class="mini-control" data-preset="1">1</button>
+            <button class="mini-control" data-preset="2">2</button>
+            <button class="mini-control" data-preset="3">3</button>
+            <button class="mini-control" data-preset="4">4</button>
+          </div>
+          <button class="btn btn-ghost calibrate-btn" id="calibrate-btn">Calibrate camera</button>
+        </aside>
+      </div>
+
+      <div class="live-toolbar">
+        <button class="btn btn-primary" id="live-start-btn">▶ Start live view</button>
+        <button class="btn" id="live-stop-btn" hidden>■ Stop</button>
+        <button class="btn" id="live-audio-btn" disabled>🔇 Camera audio</button>
+        <button class="btn" id="talkback-btn" disabled>🎙 Talk</button>
+        <button class="btn btn-ghost" id="snapshot-btn" disabled>Snapshot</button>
+        <button class="btn btn-ghost" id="fullscreen-btn" disabled>Fullscreen</button>
+        <a class="btn btn-ghost" href="/api/live/log" target="_blank" rel="noopener">Diagnostics log</a>
+        <span class="live-metrics" id="live-metrics"></span>
+      </div>
+
+      <details class="live-settings" id="live-settings">
+        <summary>Camera controls</summary>
+        <div class="settings-grid">
+          <label class="setting-toggle">
+            <span>Auto night vision</span>
+            <input type="checkbox" id="live-night-vision" data-setting="autoNightvision" />
+          </label>
+          <label class="setting-toggle">
+            <span>Motion tracking</span>
+            <input type="checkbox" id="live-motion-tracking" data-setting="motionTracking" />
+          </label>
+          <label class="setting-toggle">
+            <span>Camera speaker</span>
+            <input type="checkbox" id="live-speaker" data-setting="speaker" />
+          </label>
+          <label class="setting-toggle">
+            <span>Status light</span>
+            <input type="checkbox" id="live-status-led" data-setting="statusLed" />
+          </label>
+          <label class="setting-field">
+            <span>Live quality</span>
+            <select id="live-quality" data-setting="videoStreamingQuality">
+              <option value="0">Auto</option>
+              <option value="1">HD (720p)</option>
+              <option value="2">Full HD (1080p)</option>
+              <option value="3">2K HD</option>
+            </select>
+          </label>
+          <label class="setting-field">
+            <span>Speaker volume <output id="speaker-volume-value">50</output></span>
+            <input type="range" min="0" max="100" step="1" value="50" id="live-speaker-volume" data-setting="speakerVolume" />
+          </label>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <div class="activity-dock">
+  <div class="delete-banner" id="delete-banner" role="status" aria-live="polite" hidden>
+    <div class="delete-banner-row">
+      <div class="spinner" id="delete-spinner"></div>
+      <div class="sync-banner-text">
+        <div class="sync-message" id="delete-message">Preparing deletion…</div>
+        <div class="sync-detail" id="delete-detail"></div>
+      </div>
+      <a class="btn btn-ghost" href="/api/delete-day/log" target="_blank" rel="noopener">Delete log</a>
+      <button class="btn btn-ghost" id="delete-dismiss-btn" hidden>Dismiss</button>
+      <button class="btn" id="delete-check-day" hidden>Check camera and finish approved cleanup</button>
+    </div>
+    <div class="progress-track"><div class="progress-fill indeterminate" id="delete-progress"></div></div>
+  </div>
+  <!-- selection action bar -->
+  <div class="selection-bar" id="selection-bar" role="region" aria-label="Selected recordings" hidden>
+    <span id="selection-count" role="status">0 selected</span>
+    <button class="btn btn-ghost" id="selection-clear">Clear selection</button>
+    <button class="btn" id="selection-download" aria-label="Download selected recordings">Download</button>
+    <button class="btn btn-danger" id="selection-delete" aria-label="Review deletion of selected recordings" hidden>Delete…</button>
+    <span id="selection-note" role="status" hidden></span>
+  </div>
+
+  </div>
+
+  <!-- recording detail modal -->
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal-close" id="modal-close" aria-label="Close recording viewer">✕</button>
+      <div class="modal-media" id="modal-media"></div>
+      <div class="modal-info">
+        <h3 id="modal-title"></h3>
+        <div class="modal-meta" id="modal-meta"></div>
+        <div class="modal-actions" id="modal-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- destructive day-delete confirmation -->
+  <div class="modal-backdrop" id="delete-dialog" hidden>
+    <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description delete-dialog-summary delete-warning">
+      <div class="confirm-icon" aria-hidden="true">!</div>
+      <h2 id="delete-dialog-title">Delete this day?</h2>
+      <p id="delete-dialog-description"></p>
+      <div class="delete-summary" id="delete-dialog-summary"></div>
+      <p class="delete-warning" id="delete-warning">This cannot be undone. Separately exported files are not affected.</p>
+      <div class="dialog-error" id="delete-dialog-error" role="alert" hidden></div>
+      <div class="confirm-actions">
+        <button class="btn" id="delete-dialog-cancel">Cancel</button>
+        <button class="btn btn-danger" id="delete-dialog-confirm">Delete recordings</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script src="/vendor/hls.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
