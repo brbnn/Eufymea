@@ -23,6 +23,17 @@ test("clean desktop starts isolated and refuses unapproved cleanup", async t => 
   assert.deepEqual((await (await read("/api/recordings")).json()).recordings, []);
   assert.equal((await (await read("/api/status")).json()).runtime.deletion_enabled, false);
   assert.equal((await read("/phone-access")).status,503);
+  const wizard = (body:object,origin=base) => fetch(base+"/api/compatibility",{
+    method:"POST",headers:{origin,"content-type":"application/json"},body:JSON.stringify(body)
+  });
+  assert.equal((await wizard({action:"discover"},"https://outside.invalid")).status,403);
+  const response = await wizard({action:"discover"});
+  assert.equal(response.status,400);
+  assert.equal(response.headers.get("cache-control"),"no-store");
+  assert.deepEqual(await response.json(),{error:"credentials"});
+  assert.equal((await wizard({action:"discover",serial:"fake"})).status,400);
+  assert.equal((await wizard({action:"check",choice:"00000000-0000-4000-8000-000000000000"})).status,410);
+  assert.equal((await read("/api/compatibility")).status,405);
   const post = (route:string, origin:string) => fetch(base+route,{
     method:"POST", headers:{origin,"content-type":"application/json"},
     body:route.endsWith("01-02/delete") ? "{}" : '{"record_ids":[1]}'

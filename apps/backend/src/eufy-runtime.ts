@@ -234,7 +234,7 @@ const DELETE_LOG_FILE = path.join(DATA_DIR, "logs", "delete.log");
 const DOWNLOADS_DIR = APP_DOWNLOADS_DIR;
 
 export class EufyRuntime {
-  constructor(private readonly allowDeletion = false) {}
+  constructor(private readonly allowDeletion = false, private readonly checkingCamera?:()=>boolean) {}
   private client: any = null;
   private targetDevice: any = null;
   private targetStation: any = null;
@@ -942,6 +942,7 @@ export class EufyRuntime {
 
   private createProtocolLogger(): Record<string, (message: unknown, ...args: unknown[]) => void> {
     const record = (message: unknown, ...args: unknown[]) => {
+      if (this.checkingCamera?.()) return;
       if (typeof message === "string" && message.endsWith("Sending p2p command...") && ["waiting", "starting"].includes(this.liveState.phase)) {
         const entry = args[0] as {commandType?: number; retries?: number} | null;
         if (Number.isInteger(entry?.commandType)) this.writeLiveDiagnostic(`SDK sent command=${entry?.commandType} retry=${entry?.retries ?? 0}`);

@@ -13,10 +13,11 @@ import { AppStore } from "./store.js";
 import { savedPlayback } from "./saved-playback.js";
 import { isValidDayKey, selectedDeleteIds } from "./recording-delete.js";
 import { EufyRuntime } from "./eufy-runtime.js";
+import { compatibilityRoutes } from "./compatibility-routes.js";
 import { APP_DATA_DIR, HLS_VENDOR_FILE, PROJECT_ROOT } from "./app-paths.js";
 
 if (!process.env.NODE_TEST_CONTEXT) dotenv.config({ path: path.join(PROJECT_ROOT, ".env") });
-const runtime = new EufyRuntime(process.env.EUFYMEA_ALLOW_DELETE === "1");
+const runtime:EufyRuntime = new EufyRuntime(process.env.EUFYMEA_ALLOW_DELETE === "1",()=>compatibility.isActive());
 
 const AUTH_DISABLED = process.env.EUFYMEA_DISABLE_AUTH !== "0";
 if (AUTH_DISABLED && !["127.0.0.1","localhost","::1"].includes(HOST)) throw new Error("Unpaired HTTP access must stay on loopback. Use the paired HTTPS phone listener for Wi-Fi.");
@@ -27,6 +28,9 @@ interface SessionRequest extends Request {
 
 const app = express();
 const store = new AppStore(path.join(APP_DATA_DIR, "app-state.json"));
+const compatibility = compatibilityRoutes(()=>runtime.isLiveActive() || runtime.isSyncRunning() ||
+  runtime.isDeleteDayRunning() || runtime.getClassificationState().running || store.isDownloadBusy());
+app.use(compatibility.guard);
 app.use(express.json({ limit: "512kb" }));
 
 store.setDownloadRunner(async ({ recordingId, detection, targetPath, onProgress, signal }) => {
@@ -515,6 +519,7 @@ desktop.use((req, res, next) => {
 });
 const phone = configurePhone(desktop, app, path.join(APP_DATA_DIR,"phone-access"), PORT);
 if (!phone) desktop.get("/phone-access",(_req,res)=>res.status(503).type("text").send("Phone access is not configured on this laptop. See the Wi-Fi phone access section of the project README."));
+desktop.use("/api/compatibility",requireSession,compatibility.router);
 desktop.use(app);
 export const server = desktop.listen(PORT, HOST, () => {
   const address = server.address();
@@ -586,7 +591,7 @@ talkbackWss.on("connection", (ws, request) => {
 
 function upgrade(request:IncomingMessage, socket:Duplex, head:Buffer, paired:boolean) {
   const requestUrl = new URL(request.url ?? "/", `http://${HOST}:${PORT}`);
-  if (requestUrl.pathname !== "/api/live/talkback") {
+  if (requestUrl.pathname !== "/api/live/talkback" || compatibility.isActive()) {
     socket.destroy();
     return;
   }

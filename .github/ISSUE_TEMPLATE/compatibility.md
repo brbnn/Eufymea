@@ -1,15 +1,11 @@
 ---
 name: Camera compatibility
-about: Report a camera or firmware combination, including partial success
-title: "[Compatibility] Model and firmware"
+about: Paste only the optional report from Check a camera
+title: "[Compatibility] Standalone camera check"
 ---
 
-- Camera model (not serial):
-- Firmware and storage (standalone microSD / HomeBase / other):
-- Eufymea version, OS, Node version and browser:
-- What worked (discovery, sync, thumbnails, human filter, playback, live):
-- What failed and at which step:
-- What you expected:
-
-Leave untested features marked untested. Do not test deletion for this report.
-Do not include IP addresses, serial numbers, credentials, codes, raw logs or footage.
+<!-- This issue is PUBLIC and linked to your GitHub account.
+Paste ONLY the text from Check a camera → Preview report → Copy report.
+Leave Include model unchecked for the least disclosure.
+No screenshots, logs, firmware, names, locations, codes or other details.
+Do not test deletion. If you have no generated report, do not submit this form. -->

@@ -7,14 +7,19 @@ import { isIPv4, type Socket } from "node:net";
 import express, { type Express, type Response } from "express";
 
 const cookie = "__Host-eufymea";
+const remember = (res:Response, token:string) => res.cookie(cookie,token,{
+  path:"/", secure:true, httpOnly:true, sameSite:"strict", maxAge:400*86400_000
+});
 const hash = (value:string) => createHash("sha256").update(value).digest("hex");
 export class PhonePairing {
   private challenge: {code:string; until:number; attempts:number} | null = null;
   private file: string;
-  private digest: string;
+  private digests: Set<string>;
   constructor(dir:string) {
     this.file = path.join(dir,"paired.sha256");
-    this.digest = fs.existsSync(this.file) ? fs.readFileSync(this.file,"utf8") : "";
+    // The previous single-digest file is already a valid one-line list.
+    const saved = fs.existsSync(this.file) ? fs.readFileSync(this.file,"utf8") : "";
+    this.digests = new Set(saved.split(/\r?\n/).filter(s => /^[a-f0-9]{64}$/.test(s)));
   }
   issue() {
     const code = String(randomInt(100_000_000)).padStart(8,"0");
@@ -29,16 +34,18 @@ export class PhonePairing {
     this.challenge = null;
     const token = randomBytes(32).toString("hex");
     const digest = hash(token);
-    fs.writeFileSync(this.file + ".tmp",digest,{mode:0o600});
+    fs.writeFileSync(this.file + ".tmp",[...this.digests,digest].join("\n"),{mode:0o600});
     fs.renameSync(this.file + ".tmp",this.file);
-    this.digest = digest;
+    this.digests.add(digest);
     return token;
   }
-  authorized(header = "") {
+  authorized(header = "", renew?:Response) {
     const token = header.split(";").map(s=>s.trim()).find(s=>s.startsWith(cookie+"="))?.slice(cookie.length+1);
-    return !!token && /^[a-f0-9]{64}$/.test(token) && this.digest === hash(token);
+    if (!token || !/^[a-f0-9]{64}$/.test(token) || !this.digests.has(hash(token))) return false;
+    if (renew) remember(renew,token);
+    return true;
   }
-  revoke() { this.challenge = null; fs.rmSync(this.file,{force:true}); this.digest = ""; }
+  revoke() { this.challenge = null; fs.rmSync(this.file,{force:true}); this.digests.clear(); }
 }
 
 export function samePhoneOrigin(origin:string, method:string, headers:IncomingHttpHeaders) {
@@ -76,12 +83,12 @@ export function configurePhone(desktop:Express, shared:Express, dir:string, desk
   phone.post("/phone/pair",express.urlencoded({extended:false,limit:"1kb"}),(req,res)=>{
     const token = pairing.exchange(req.body?.code);
     if (!token) { page(res.status(403),"Pairing code not accepted","<p>Get a new code on the laptop, then try again.</p>"+login); return; }
-    disconnect(req.socket);
-    res.cookie(cookie,token,{path:"/",secure:true,httpOnly:true,sameSite:"strict",maxAge:30*86400_000});
+    remember(res,token);
     res.redirect(303,"/");
   });
   phone.use((req,res,next)=>{
-    if (pairing.authorized(req.headers.cookie)) {res.locals.phonePaired = true; next();return;}
+    const renew = req.method === "GET" && (req.path === "/" || req.path === "/api/status");
+    if (pairing.authorized(req.headers.cookie,renew ? res : undefined)) {res.locals.phonePaired = true; next();return;}
     if (req.method === "GET" && req.path === "/") {page(res,"Pair your phone with Eufymea",login);return;}
     res.sendStatus(401);
   });
@@ -94,12 +101,12 @@ export function configurePhone(desktop:Express, shared:Express, dir:string, desk
         !samePhoneOrigin("http://"+host,req.method,req.headers)) {res.sendStatus(403);return;}
     next();
   });
-  const controls = '<form method="post" action="/phone-access/code"><button>Get pairing code</button></form><p><a href="/">Back to recordings</a></p><form method="post" action="/phone-access/revoke"><button>Disconnect paired phone</button></form>';
+  const controls = '<form method="post" action="/phone-access/code"><button>Get pairing code</button></form><p><a href="/">Back to recordings</a></p><p>Adding a browser keeps existing pairings. If a device is lost, disconnect all browsers and pair your trusted ones again.</p><form method="post" action="/phone-access/revoke"><button>Disconnect all paired browsers</button></form>';
   const instructions = `<p>1. <a href="/phone-access/certificate">Download the public Eufymea certificate</a> and transfer it to your phone. On Android, install it under <strong>Settings → Security → Install a certificate → CA certificate</strong>. Do not bypass Chrome’s certificate warning.</p><p>2. On the same Wi-Fi, open <strong>${origin}</strong> in your phone browser.</p><p>3. Get a code here and enter it on the phone. Pairing grants full camera and deletion controls.</p>`;
   desktop.get("/phone-access",(_req,res)=>page(res,"Pair a phone",instructions+controls));
   desktop.get("/phone-access/certificate",(_req,res)=>res.download(ca));
   desktop.post("/phone-access/code",(_req,res)=>page(res,"Phone pairing code",`<p><code>${pairing.issue()}</code> · valid for ten minutes, one use.</p>`+instructions+controls));
-  desktop.post("/phone-access/revoke",(_req,res)=>{pairing.revoke();disconnect();page(res,"Phone disconnected",controls);});
+  desktop.post("/phone-access/revoke",(_req,res)=>{pairing.revoke();disconnect();page(res,"All paired browsers disconnected",controls);});
   server.on("error",(e:Error)=>console.error("Phone listener unavailable:",e.message));
   server.listen(4174,ip,()=>console.log("Paired phone access:",origin));
   return {server, acceptsUpgrade:(req:IncomingMessage)=>req.headers.origin === origin && samePhoneOrigin(origin,"GET",req.headers) && pairing.authorized(req.headers.cookie), disconnect};

@@ -9,6 +9,7 @@ const page = read("index.html")
     #nav-live,#sync-btn,#empty-sync-btn,#storage-sync,#pair-phone-link,.library-settings,#selection-download {display:none!important}
   </style>`)
   .replace('<script src="/vendor/hls.min.js"></script>', "")
+  .replace('<script src="/compatibility.js"></script>', "")
   .replace('<script src="/app.js"></script>', () => `<script>${read("app.js")}</script>`)
   .replace("<body>",'<body data-demo="true">')
   .replace("Indoor Cam C220","Sample library");

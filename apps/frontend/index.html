@@ -62,6 +62,7 @@
     <section class="library-toolbar" aria-label="Recording library">
       <div class="library-heading" id="recording-controls">
         <h2>Recordings</h2>
+        <button class="btn btn-ghost" data-check-camera hidden>Check a camera</button>
         <button class="btn" id="sync-btn"><span class="sync-icon">⟳</span> Sync</button>
       </div>
       <p class="library-freshness"><span id="status-pill"><span id="status-text">Checking…</span></span> · <span id="library-freshness">Checking library…</span></p>
@@ -105,6 +106,7 @@
       <h2 id="empty-title">No recordings cached yet</h2>
       <p id="empty-copy">Press <strong>Sync from camera</strong> to check for recordings on the SD card.</p>
       <button class="btn btn-primary" id="empty-sync-btn">⟳ Sync now</button>
+      <button class="btn" data-check-camera hidden>Check a camera</button>
     </div>
     <div id="recordings"></div>
     <details class="library-settings">
@@ -269,9 +271,44 @@
     </div>
   </div>
 
+  <dialog id="compatibility" aria-labelledby="check-title">
+    <header>
+      <h2 id="check-title">Camera compatibility</h2>
+      <button id="check-close" class="btn">Close</button>
+    </header>
+    <p id="check-intro">Find cameras through your Eufy account. Choose one standalone camera to check its microSD card and recording index. This won’t switch cameras, change settings or delete recordings.</p>
+    <p id="check-status" role="status" tabindex="-1"></p>
+    <div id="check-list"></div>
+    <div id="check-result" hidden>
+      <dl>
+        <dt>Connection</dt><dd id="check-connection"></dd>
+        <dt>microSD</dt><dd id="check-sd"></dd>
+        <dt>Index read</dt><dd id="check-index"></dd>
+      </dl>
+      <p>Human detection, thumbnails, playback, downloads, live view, controls and deletion haven’t been tested.</p>
+    </div>
+    <section id="check-share" hidden>
+      <h3 tabindex="-1" id="check-heading">Report preview</h3>
+      <p>Only the text below will be copied. Nothing is posted automatically. Your clipboard may sync. Posting on GitHub links the report to your account.</p>
+      <label id="check-option"><input id="check-model" type="checkbox" autocomplete="off"> <span id="check-label"></span></label>
+      <pre id="check-text" tabindex="0"></pre>
+      <p>Share only this text. Don’t include screenshots, logs or details about your setup.</p>
+      <p id="check-copied" role="status"></p>
+    </section>
+    <footer>
+      <button id="check-find" class="btn btn-primary">Find cameras</button>
+      <button id="check-stop" class="btn" hidden>Stop</button>
+      <button id="check-run" class="btn btn-primary" hidden>Run read-only check</button>
+      <button id="check-preview" class="btn btn-primary" hidden>Preview report</button>
+      <button id="check-copy" class="btn btn-primary" hidden>Copy report</button>
+      <button id="check-again" class="btn" hidden>Start over</button>
+    </footer>
+  </dialog>
+
   <div class="toasts" id="toasts"></div>
 
   <script src="/vendor/hls.min.js"></script>
   <script src="/app.js"></script>
+  <script src="/compatibility.js"></script>
 </body>
 </html>
